@@ -1,7 +1,16 @@
 """BattleRelay: local service policy; RoomHub remains the only room state owner."""
+import struct
+
 from .wire import Message
 from .layouts import decode_battle
 from .wire import ProtocolError
+
+
+# Receivers named by the read-only dispatcher at 0x82D0F0. Lengths are exact
+# except 8282, whose client checks only a 47-byte minimum; this service keeps
+# the existing exact-47 policy. 8156 is intentionally absent: 0x8286A0 copies
+# the caller-supplied size before any check.
+_CLIENT_OBJECT_IDS = frozenset({8142, 8276, 8282, 8394, 8397, 8421, 8452})
 
 
 class BattleRelay:
@@ -114,12 +123,33 @@ class BattleRelay:
         hub.broadcast(room,Message(8071,payload),exclude=uid)
         return engine.take_pending(c)
 
+    def handle_client_object(self, engine, c, decoded, payload):
+        """Admit one confirmed client object or KOF packet and stop.
+
+        8142/8276/8282/8421/8452 update client-side objects. 8394 retires KOF
+        contenders and 8397 may ask the client to send 4110 with result 0.
+        None of those effects is replayed here, and winner_team 0 is not a
+        win for the offline account.
+        """
+        uid, room, require = c.uid, engine.room, engine.require
+        require(c is engine.game and uid in room.members and
+                room.members[uid].engine is engine,
+                'relay connection/member mismatch')
+        require(decoded['sender'] == uid, 'relay sender spoof')
+        if 'room_pair' in decoded and decoded['room_pair'] != (room.number, room.serial):
+            engine.record_unknown(c, decoded['id'], payload)
+            return []
+        return []
+
     def handle(self, engine, c, message):
         from .engine import Phase
         hub = self.hub
         ident, p = message.id, message.payload
         uid, room, require = c.uid, engine.room, engine.require
         if room is None or c.phase!=Phase.BATTLE or room.stage!='battle':
+            return []
+        if len(p) >= 4 and struct.unpack_from('<I', p)[0] == 8156:
+            engine.record_unknown(c, 8156, p)
             return []
         decoded=decode_battle(p)
         if room.pve and decoded is not None:
@@ -138,6 +168,8 @@ class BattleRelay:
             return hub.handle_reborn_sync(engine,c,decoded,p)
         if decoded is not None and decoded['id']==8144:
             return hub.handle_pair_transform(engine,c,decoded,p)
+        if decoded is not None and decoded['id'] in _CLIENT_OBJECT_IDS:
+            return self.handle_client_object(engine, c, decoded, p)
         if decoded is not None and decoded['id']==8270:
             return hub.handle_owned_slip(engine,c,decoded,p)
         # SYSTEM_DESIGN_INFERRED / PROVISIONAL: owned-player messages may

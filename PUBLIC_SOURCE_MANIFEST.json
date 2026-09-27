@@ -2,6 +2,11 @@
   "schema": "kk-public-source-manifest-v1",
   "source_files": [
     {
+      "path": "server/tests/test_client_object_dispatch.py",
+      "bytes": 2955,
+      "sha256": "13bcc20fc52e627d0bbd220eb1fd2cf358c835e1428cd4cc0e4891fa95203e6e"
+    },
+    {
       "path": "tools/client-lab/kk1_official_flow_probe.c",
       "bytes": 7815,
       "sha256": "ab71bdc63d7f4e99e6f9e502769c1d1f637933ac99a2e705121f17b677645c50"
@@ -608,8 +613,8 @@
     },
     {
       "path": "server/kk_local/battle_relay.py",
-      "bytes": 17078,
-      "sha256": "93ff91099c6878f89ccf763ae76b1fc6dcc0038babfb2de1aca2169d4ac0a462"
+      "bytes": 18620,
+      "sha256": "7cc82463e5e5ac301529404ccacbfe2eac1393f5b97260c237649e5e0bd7a6db"
     },
     {
       "path": "server/kk_local/battle_results.py",
